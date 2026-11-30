@@ -367,25 +367,39 @@ function ggsec_stats_build_report( $frequency, DateTimeImmutable $now ) {
 	$prev_recon = ggsec_stats_recon_summary( $prev_from, $prev_to );
 	$total      = $sum['human_views'] + $sum['bots'];
 
+	// No comparison while the previous period starts before the first recorded day (fresh install):
+	// every number would show "new".
+	$first_day = ggsec_stats_first_day();
+	$compare   = '' === $first_day || $prev_from >= $first_day;
+	$change    = function ( $current, $previous ) use ( $compare ) {
+		return $compare ? ggsec_stats_mail_change( $current, $previous ) : '';
+	};
+
 	$range = $from === $to ? ggsec_stats_mail_date( $from ) : ggsec_stats_mail_date( $from ) . ' – ' . ggsec_stats_mail_date( $to );
 	if ( 'daily' === $frequency ) {
 		/* translators: %s: report date. */
 		$title = sprintf( __( 'Daily report: %s', 'ggsec-stats' ), $range );
-		$intro = __( 'Change compared with the day before.', 'ggsec-stats' );
+		$intro = $compare
+			? __( 'Change compared with the day before.', 'ggsec-stats' )
+			/* translators: %s: date of the first recorded day. */
+			: sprintf( __( 'No comparison with the day before: statistics start on %s.', 'ggsec-stats' ), ggsec_stats_mail_date( $first_day ) );
 	} else {
 		/* translators: %s: report date range. */
 		$title = sprintf( __( 'Weekly report: %s', 'ggsec-stats' ), $range );
-		$intro = __( 'Change compared with the week before.', 'ggsec-stats' );
+		$intro = $compare
+			? __( 'Change compared with the week before.', 'ggsec-stats' )
+			/* translators: %s: date of the first recorded day. */
+			: sprintf( __( 'No comparison with the week before: statistics start on %s.', 'ggsec-stats' ), ggsec_stats_mail_date( $first_day ) );
 	}
 
 	$body = ggsec_stats_mail_cards(
 		array(
-			array( number_format_i18n( $sum['human_views'] ), __( 'Human page views', 'ggsec-stats' ), ggsec_stats_mail_change( $sum['human_views'], $prev['human_views'] ) ),
-			array( number_format_i18n( $sum['visitors'] ), __( 'Unique visitors (per day, summed)', 'ggsec-stats' ), ggsec_stats_mail_change( $sum['visitors'], $prev['visitors'] ) ),
-			array( number_format_i18n( $sum['bots'] ), __( 'Bot requests', 'ggsec-stats' ), ggsec_stats_mail_change( $sum['bots'], $prev['bots'] ) ),
+			array( number_format_i18n( $sum['human_views'] ), __( 'Human page views', 'ggsec-stats' ), $change( $sum['human_views'], $prev['human_views'] ) ),
+			array( number_format_i18n( $sum['visitors'] ), __( 'Unique visitors (per day, summed)', 'ggsec-stats' ), $change( $sum['visitors'], $prev['visitors'] ) ),
+			array( number_format_i18n( $sum['bots'] ), __( 'Bot requests', 'ggsec-stats' ), $change( $sum['bots'], $prev['bots'] ) ),
 			array( $total ? number_format_i18n( round( 100 * $sum['bots'] / $total ) ) . '%' : '-', __( 'Bot share of all page requests', 'ggsec-stats' ), '' ),
-			array( number_format_i18n( $sum['probes'] ), __( 'Login/XML-RPC probes', 'ggsec-stats' ), ggsec_stats_mail_change( $sum['probes'], $prev['probes'] ) ),
-			array( number_format_i18n( $recon['total'] ), __( 'Security recon requests', 'ggsec-stats' ), ggsec_stats_mail_change( $recon['total'], $prev_recon['total'] ) ),
+			array( number_format_i18n( $sum['probes'] ), __( 'Login/XML-RPC probes', 'ggsec-stats' ), $change( $sum['probes'], $prev['probes'] ) ),
+			array( number_format_i18n( $recon['total'] ), __( 'Security recon requests', 'ggsec-stats' ), $change( $recon['total'], $prev_recon['total'] ) ),
 		)
 	);
 
@@ -404,6 +418,27 @@ function ggsec_stats_build_report( $frequency, DateTimeImmutable $now ) {
 	}
 	$body .= ggsec_stats_mail_heading( __( 'Top referrers', 'ggsec-stats' ) )
 		. ggsec_stats_mail_table( array( __( 'Source site', 'ggsec-stats' ), __( 'Views', 'ggsec-stats' ) ), $rows );
+
+	// Shown only when there were such visits, to keep the report short for sites without them.
+	$ai_refs = ggsec_stats_ai_referrals( $from, $to );
+	if ( $ai_refs['total'] ) {
+		$prev_ai = ggsec_stats_ai_referrals( $prev_from, $prev_to );
+		$rows    = array();
+		foreach ( array_slice( $ai_refs['assistants'], 0, 5, true ) as $name => $r ) {
+			$rows[] = array( $name, number_format_i18n( $r['views'] ), number_format_i18n( $r['visitors'] ) );
+		}
+		$ai_chg = $change( $ai_refs['total'], $prev_ai['total'] );
+		$body  .= ggsec_stats_mail_heading(
+			trim(
+				sprintf(
+					/* translators: 1: number of human page views from AI assistants, 2: change vs previous period (may be empty). */
+					__( 'Visitors from AI assistants: %1$s %2$s', 'ggsec-stats' ),
+					number_format_i18n( $ai_refs['total'] ),
+					'' !== $ai_chg ? '(' . $ai_chg . ')' : ''
+				)
+			)
+		) . ggsec_stats_mail_table( array( __( 'Assistant', 'ggsec-stats' ), __( 'Views', 'ggsec-stats' ), __( 'Visitors', 'ggsec-stats' ) ), $rows, 1 );
+	}
 
 	$bots = ggsec_stats_bot_breakdown( $from, $to );
 	$rows = array();
