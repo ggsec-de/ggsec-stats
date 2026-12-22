@@ -348,10 +348,10 @@ function ggsec_stats_suspicious_paths( $since, $until = null ) {
 	global $wpdb;
 	return $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT path, status, COUNT(*) AS hits FROM %i
+			"SELECT path, status, COUNT(*) AS hits, MAX(COALESCE(ua, '')) AS sample_ua, COUNT(DISTINCT COALESCE(ua, '')) AS ua_count FROM %i
 			WHERE day BETWEEN %s AND %s AND status IN (%d, %d)
 				AND (kind = %d OR (kind = %d AND (status = %d OR created_at < %s)))
-			GROUP BY path, status ORDER BY hits DESC LIMIT 25',
+			GROUP BY path, status ORDER BY hits DESC LIMIT 25",
 			ggsec_stats_table(),
 			$since,
 			ggsec_stats_until_day( $until ),
@@ -941,14 +941,18 @@ function ggsec_stats_render_page() {
 				<?php
 				$rows = array();
 				foreach ( ggsec_stats_suspicious_paths( $since ) as $r ) {
+					$more_uas = (int) $r['ua_count'] - 1;
 					$rows[] = array(
 						'<code>' . esc_html( $r['path'] ) . '</code>'
 							. ( ggsec_stats_is_sensitive_path( $r['path'] ) ? ggsec_stats_badge( __( 'sensitive', 'ggsec-stats' ), 'alert' ) : '' ),
 						GGSEC_STATS_STATUS_PROBE === (int) $r['status'] ? esc_html__( 'login / XML-RPC probe', 'ggsec-stats' ) : '404',
+						'<code>' . esc_html( '' !== $r['sample_ua'] ? $r['sample_ua'] : __( '(empty)', 'ggsec-stats' ) ) . '</code>'
+							/* translators: %s: number of additional distinct user agents that requested the path. */
+							. ( $more_uas > 0 ? ' ' . esc_html( sprintf( __( '+%s more', 'ggsec-stats' ), number_format_i18n( $more_uas ) ) ) : '' ),
 						ggsec_stats_num( $r['hits'] ),
 					);
 				}
-				ggsec_stats_table_html( array( __( 'Path', 'ggsec-stats' ), __( 'Kind', 'ggsec-stats' ), __( 'Requests', 'ggsec-stats' ) ), $rows );
+				ggsec_stats_table_html( array( __( 'Path', 'ggsec-stats' ), __( 'Kind', 'ggsec-stats' ), __( 'User agent', 'ggsec-stats' ), __( 'Requests', 'ggsec-stats' ) ), $rows );
 				?>
 				<h3><?php esc_html_e( 'Broken links (404 seen by real visitors)', 'ggsec-stats' ); ?></h3>
 				<?php
