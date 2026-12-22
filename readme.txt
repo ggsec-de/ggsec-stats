@@ -4,7 +4,7 @@ Tags: analytics, statistics, privacy, bots, security
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,9 @@ Deleting the plugin from the Plugins screen drops its database tables and remove
 
 == Changelog ==
 
+= 1.5.1 =
+* Suspicious requests table shows the user agent of the client.
+
 = 1.5.0 =
 * Change indicators on the headline cards, compared with the previous period up to the same time of day.
 * Visitors from AI assistants (ChatGPT, Perplexity, Claude, Copilot, Gemini and others): card, table with landing pages and a section in the e-mail report.
@@ -133,6 +136,9 @@ Deleting the plugin from the Plugins screen drops its database tables and remove
 * First release.
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+Shows which user agent made each suspicious request.
 
 = 1.5.0 =
 Change indicators, visitors from AI assistants and a 12-month history chart. Existing data is aggregated on update.
